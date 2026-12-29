@@ -105,3 +105,8 @@ test("a new lesson note is connected to its PDF", () => {
   assert.equal(lib.lessonNote('a "b".pdf', 1), '---\npdf: "[[a \\"b\\".pdf]]"\npdf_page: 1\n---\n');
   assert.equal(lib.lessonNote(null), "");
 });
+
+test("the pdf property may keep its quote marks", () => {
+  for (const value of ["book.pdf", "[[book.pdf]]", '"[[book.pdf]]"', "'book.pdf'", "[[book.pdf#page=2|Book]]", ' "[[book.pdf]]" ']) assert.equal(lib.linkTarget(value), "book.pdf");
+  for (const value of [undefined, null, 3, "", '""']) assert.equal(lib.linkTarget(value), null);
+});

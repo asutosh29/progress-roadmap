@@ -135,8 +135,9 @@ function parseLayout(layout, sections) {
   return Array.from({ length: Math.ceil(names.length / 3) }, (_, i) => names.slice(i * 3, i * 3 + 3));
 }
 
-// Accepts "book.pdf" and "[[book.pdf]]".
-const linkTarget = (value) => (typeof value === "string" && value.replace(/^\[\[|\]\]$/g, "").split(/[|#]/)[0].trim()) || null;
+// Accepts "book.pdf" and "[[book.pdf]]", also with the quote marks that YAML needs typed into the
+// properties box, where they become part of the text.
+const linkTarget = (value) => (typeof value === "string" && value.trim().replace(/^(["'])(.*)\1$/, "$2").replace(/^\[\[|\]\]$/g, "").split(/[|#]/)[0].trim()) || null;
 
 // A new lesson note goes next to the course page, unless its link names a folder.
 function lessonPath(target, sourcePath) {

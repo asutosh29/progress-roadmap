@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const Module = require("node:module");
 
 const load = Module._load;
-Module._load = (name, ...rest) => (name === "obsidian" ? { MarkdownRenderChild: class {}, Plugin: class {}, TFile: class {} } : load(name, ...rest));
+Module._load = (name, ...rest) => (name === "obsidian" ? { MarkdownRenderChild: class {}, Modal: class {}, Plugin: class {}, TFile: class {} } : load(name, ...rest));
 const lib = require("../main.js").internals;
 
 const NOTE = `# Course
@@ -77,4 +77,31 @@ test("a streak may end yesterday", () => {
   const today = new Date(2026, 2, 2);
   assert.equal(lib.streak(["2026-03-01", "2026-02-28"], today), 2);
   assert.equal(lib.streak(["2026-02-28"], today), 0);
+});
+
+test("checkboxes without a link are counted, except details and code", () => {
+  const text = "- [ ] before any heading\n## A\n- [x] [[one]]\n- [ ] two\n  - [ ] a detail\n```\n- [ ] code\n```\n## B\n- [ ] three\n";
+  assert.equal(lib.countUnlinked(text), 2);
+  assert.equal(lib.countUnlinked(text, ["A"]), 1); // a layout leaves the other headings out on purpose
+});
+
+test("a page has landed when its top is in view, or the PDF cannot scroll further", () => {
+  const box = { scrollTop: 500, scrollHeight: 3000, clientHeight: 700 };
+  assert.equal(lib.landed(0, box), true);
+  assert.equal(lib.landed(-449, box), false);
+  assert.equal(lib.landed(300, box), false);
+  assert.equal(lib.landed(300, { ...box, scrollTop: 2300 }), true);
+});
+
+test("a new lesson note goes next to the course page", () => {
+  assert.equal(lib.lessonPath("Active transport", "BIO 101/BIO 101.md"), "BIO 101/Active transport.md");
+  assert.equal(lib.lessonPath("Active transport", "Course.md"), "Active transport.md");
+  assert.equal(lib.lessonPath("notes/Active transport", "BIO 101/BIO 101.md"), "notes/Active transport.md");
+  assert.equal(lib.lessonPath("Active transport.md", "Course.md"), "Active transport.md");
+});
+
+test("a new lesson note is connected to its PDF", () => {
+  assert.equal(lib.lessonNote("notes.pdf", 6), '---\npdf: "[[notes.pdf]]"\npdf_page: 6\n---\n');
+  assert.equal(lib.lessonNote('a "b".pdf', 1), '---\npdf: "[[a \\"b\\".pdf]]"\npdf_page: 1\n---\n');
+  assert.equal(lib.lessonNote(null), "");
 });

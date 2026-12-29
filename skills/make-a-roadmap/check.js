@@ -4,7 +4,7 @@ const path = require("node:path");
 const Module = require("node:module");
 
 const load = Module._load;
-Module._load = (name, ...rest) => (name === "obsidian" ? { MarkdownRenderChild: class {}, Plugin: class {} } : load(name, ...rest));
+Module._load = (name, ...rest) => (name === "obsidian" ? { MarkdownRenderChild: class {}, Modal: class {}, Plugin: class {} } : load(name, ...rest));
 const { parseSections } = require("../../main.js").internals;
 
 const [note, vault] = process.argv.slice(2);

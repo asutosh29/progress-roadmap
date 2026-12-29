@@ -46,7 +46,7 @@ In any note, add a `roadmap` block, then headings with linked checkboxes under t
 - [ ] [[Boiling and simmering]]
 ````
 
-That is enough. Each heading becomes a section, and each checkbox that links to a note becomes a lesson. The order in the note is the order **Continue** follows. A lesson's note can be created later; clicking its name makes it. Text after the link, such as a video address, is ignored.
+That is enough. Each heading becomes a section, and each checkbox that links to a note becomes a lesson. The order in the note is the order **Continue** follows. A lesson's note can be created later: the first time you open the lesson, the plugin asks which PDF it is in and where it starts, and makes the note next to this one. Text after the link, such as a video address, is ignored.
 
 Or let your AI agent do it: "make a roadmap for my guitar course, the syllabus is in `guitar.txt`". It follows [skills/make-a-roadmap](skills/make-a-roadmap/SKILL.md).
 
@@ -96,7 +96,7 @@ Add a priority after the link, with a hint if you like:
 
 ### PDFs
 
-Say where a lesson starts, in its note's properties:
+The first time you open a lesson that has no note yet, a small window asks for its PDF and first page, and writes them into the new note. For a note you already have, add them to its properties:
 
 ```yaml
 ---
@@ -105,7 +105,7 @@ pdf_page: 46
 ---
 ```
 
-`pdf_page` counts pages in the PDF, not the numbers printed on them. If Obsidian's page box shows `1 (3 of 400)`, it is the 3. A lesson ends where the next one in the same PDF starts, or at `pdf_page_end` if you set one. You can leave out `pdf` if the block has it.
+`pdf_page` counts pages in the PDF, not the numbers printed on them. If Obsidian's page box shows `1 (3 of 400)`, it is the 3. A lesson ends where the next one in the same PDF starts, or at `pdf_page_end` if you set one. You can leave out `pdf` if the block has it, but Highlight to Note only finds it in the note.
 
 The page you stopped on is remembered on that computer only, until you mark the lesson as Read.
 
@@ -121,7 +121,7 @@ The page you stopped on is remembered on that computer only, until you mark the 
 | "no linked checkboxes under a heading called …" | The name in `layout` must match a heading, and that heading needs lines like `- [ ] [[Some note]]` |
 | "cannot draw the edge …" | Both names in the edge must be sections in the roadmap, written as `A > B` |
 | Clicking a status asks you to create the note | *Read* is stored in the lesson's note, so the note has to exist |
-| A lesson is missing | Only checkboxes with a `[[link]]` count, not plain text or web links |
+| A lesson is missing, or "checkboxes are left out" | Only checkboxes with a `[[link]]` count, not plain text or web links |
 | The PDF opens on the wrong page | Compare `pdf_page` with the page box in Obsidian |
 
 The plugin uses the properties `status` and `read` in lesson notes. If your notes already use `status` for something else, clicking a status in the roadmap replaces it.

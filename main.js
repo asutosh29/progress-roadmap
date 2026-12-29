@@ -10,7 +10,7 @@
 // roadmap also offers a "By priority" view: one pass through the chapters per tier.
 //
 // Plain JavaScript on purpose: there is no build step, this file is what Obsidian runs.
-const { Keymap, MarkdownRenderChild, Menu, Notice, Plugin, TFile, parseYaml, setIcon } = require("obsidian");
+const { Keymap, MarkdownRenderChild, Menu, Modal, Notice, Plugin, Setting, TFile, parseYaml, setIcon } = require("obsidian");
 
 const STATUSES = ["todo", "read", "done"];
 const LABELS = ["To do", "Read", "Done"]; // what those are called, unless the block has `labels:`
@@ -52,6 +52,21 @@ function parseSections(text) {
     }
   }
   return sections;
+}
+
+// Checkboxes that look like lessons but link to no note. Indented ones are details of a lesson.
+function countUnlinked(text, names) {
+  let counted = false;
+  let inFence = false;
+  let count = 0;
+  for (const line of text.split("\n")) {
+    if (/^\s*(```|~~~)/.test(line)) inFence = !inFence;
+    if (inFence) continue;
+    const heading = line.match(HEADING);
+    if (heading) counted = !names || names.includes(heading[2]);
+    else if (counted && /^[-*+] \[.\] /.test(line) && !TASK.test(line)) count++;
+  }
+  return count;
 }
 
 // One pass per tier, each in note order. `early` lists chapter numbers that join pass 1
@@ -122,6 +137,76 @@ function parseLayout(layout, sections) {
 
 // Accepts "book.pdf" and "[[book.pdf]]".
 const linkTarget = (value) => (typeof value === "string" && value.replace(/^\[\[|\]\]$/g, "").split(/[|#]/)[0].trim()) || null;
+
+// A new lesson note goes next to the course page, unless its link names a folder.
+function lessonPath(target, sourcePath) {
+  const name = target.endsWith(".md") ? target : `${target}.md`;
+  return name.includes("/") ? name : sourcePath.slice(0, sourcePath.lastIndexOf("/") + 1) + name;
+}
+
+function lessonNote(pdf, page) {
+  return pdf ? `---\npdf: ${JSON.stringify(`[[${pdf}]]`)}\npdf_page: ${page}\n---\n` : "";
+}
+
+// Whether a page is where it should be: `offset` is how far its top is below the top of the view.
+// The last page may be too short to reach the top.
+function landed(offset, { scrollTop, scrollHeight, clientHeight }) {
+  return Math.abs(offset) <= 10 || (offset > 0 && scrollTop + clientHeight >= scrollHeight - 1);
+}
+
+// Asks where a lesson is in its PDF, the first time it is opened. `pageOf` gives the page an open
+// PDF is on.
+class SetUpLesson extends Modal {
+  constructor(app, { title, pdfs, suggested, pageOf, onDone }) {
+    super(app);
+    Object.assign(this, { title, pdfs, pageOf, onDone, pdf: suggested?.path || "" });
+  }
+
+  onOpen() {
+    this.titleEl.setText(`Set up "${this.title}"`);
+    let typed = false;
+    let input;
+    const pageRow = new Setting(this.contentEl).setName("First page").setDesc("Where this lesson starts, counted from the start of the PDF.");
+    const show = () => {
+      pageRow.settingEl.toggle(Boolean(this.pdf));
+      if (!typed) input.setValue(String(this.pageOf(this.pdf) || ""));
+    };
+    pageRow.addText((text) => {
+      input = text;
+      text.inputEl.type = "number";
+      text.inputEl.min = "1";
+      text.onChange(() => (typed = true));
+    });
+    const pdfRow = new Setting(this.contentEl).setName("PDF").addDropdown((menu) => {
+      menu.addOption("", "No PDF");
+      for (const pdf of this.pdfs) menu.addOption(pdf.path, pdf.name);
+      menu.setValue(this.pdf).onChange((value) => {
+        this.pdf = value;
+        show();
+      });
+    });
+    this.contentEl.prepend(pdfRow.settingEl);
+    const submit = () => {
+      const page = Number(input.getValue());
+      if (this.pdf && !(Number.isInteger(page) && page > 0)) {
+        new Notice("Roadmap: enter the page this lesson starts on.");
+        input.inputEl.focus();
+        return;
+      }
+      this.close();
+      this.onDone(this.pdfs.find((pdf) => pdf.path === this.pdf) || null, page);
+    };
+    new Setting(this.contentEl).addButton((button) => button.setButtonText("Create note").setCta().onClick(submit));
+    input.inputEl.addEventListener("keydown", (event) => event.key === "Enter" && submit());
+    show();
+    // Obsidian focuses the first field after this, but the page is what needs typing.
+    if (this.pdf) window.setTimeout(() => input.inputEl.select());
+  }
+
+  onClose() {
+    this.contentEl.empty();
+  }
+}
 
 class Roadmap extends MarkdownRenderChild {
   constructor(el, plugin, source, sourcePath) {
@@ -238,7 +323,8 @@ class Roadmap extends MarkdownRenderChild {
     this.labels = parseLabels(config.labels);
     const file = this.app.vault.getAbstractFileByPath(this.sourcePath);
     if (!(file instanceof TFile)) throw new Error("this note could not be read.");
-    const parsed = parseSections(await this.app.vault.cachedRead(file));
+    const text = await this.app.vault.cachedRead(file);
+    const parsed = parseSections(text);
 
     const nodes = new Map();
     const layout = parseLayout(config.layout, parsed);
@@ -292,10 +378,12 @@ class Roadmap extends MarkdownRenderChild {
     const passes = hasTiers ? parsePasses(ordered, config["first-pass"]) : [];
     const byPriority = hasTiers && this.prefs().view === "priority";
     const next = (byPriority ? passes.flatMap((pass) => pass.chapters) : ordered).find((c) => c.status === "todo");
-    return { config, nodes, edges, ordered, selected, hasTiers, passes, byPriority, next, height: (layout.length - 1) * ROW_HEIGHT + NODE_HEIGHT };
+    this.chapters = ordered;
+    const unlinked = countUnlinked(text, config.layout && layout.flat());
+    return { config, unlinked, nodes, edges, ordered, selected, hasTiers, passes, byPriority, next, height: (layout.length - 1) * ROW_HEIGHT + NODE_HEIGHT };
   }
 
-  header({ config, ordered, hasTiers, byPriority, next }) {
+  header({ config, unlinked, ordered, hasTiers, byPriority, next }) {
     const total = ordered.length;
     const count = (status) => ordered.filter((c) => c.status === status).length;
     const done = count("done");
@@ -313,7 +401,11 @@ class Roadmap extends MarkdownRenderChild {
       button.addEventListener("click", () => this.openChapter(next));
       summary.append(button);
     } else {
-      summary.append(this.make("div", "rm-finished", done === total ? "Every chapter is done" : "Nothing left to start"));
+      summary.append(this.make("div", "rm-finished", done < total ? "Nothing left to start" : unlinked ? "Every linked chapter is done" : "Every chapter is done"));
+    }
+    if (unlinked) {
+      const [boxes, names] = unlinked === 1 ? ["1 checkbox is", "its name"] : [`${unlinked} checkboxes are`, "their names"];
+      summary.append(this.make("div", "rm-muted", `${boxes} left out. Put ${names} in [[double brackets]] to add ${unlinked === 1 ? "it" : "them"}.`));
     }
     // Every row is always present, even at zero, so the page below never shifts.
     const tiers = this.make("div", "rm-tiers");
@@ -501,7 +593,7 @@ class Roadmap extends MarkdownRenderChild {
         button.addEventListener("click", () => change(to));
       }
       const text = this.make("div", "rm-chapter");
-      text.append(this.link(chapter.title, chapter.target));
+      text.append(this.link(chapter));
       if (chapter.hint) text.append(this.make("div", "rm-hint", chapter.hint));
       row.append(button, text);
       // Inside a pass the title already names the tier, so tag only the exceptions.
@@ -531,23 +623,68 @@ class Roadmap extends MarkdownRenderChild {
   // The note opens here and the PDF beside it, with the cursor left in the note.
   async openChapter(chapter) {
     const { workspace } = this.app;
+    if (!chapter.file) return this.setUp(chapter);
     await workspace.openLinkText(chapter.target, this.sourcePath);
     const note = workspace.getMostRecentLeaf();
     if (!chapter.pdfPage) return;
     await this.openPdf(chapter, note);
   }
 
-  // Obsidian can drop the page, or go back to the first one, while a PDF is still loading. Ask
-  // again until the page has held for a moment.
+  // The first time a lesson is opened its note does not exist. Ask for its PDF and page, unless
+  // the course has no PDF.
+  setUp(chapter) {
+    const { vault, metadataCache } = this.app;
+    const pdfs = vault.getFiles().filter((file) => file.extension === "pdf").sort((a, b) => a.path.localeCompare(b.path));
+    const linked = Object.keys(metadataCache.resolvedLinks[this.sourcePath] || {});
+    const suggested =
+      [chapter, ...this.chapters].map((c) => c.pdf && metadataCache.getFirstLinkpathDest(c.pdf, c.file?.path || this.sourcePath)).find(Boolean) ||
+      pdfs.find((pdf) => linked.includes(pdf.path));
+    const create = async (pdf, page) => {
+      try {
+        await this.createNote(chapter, pdf, page);
+      } catch (error) {
+        new Notice(`Roadmap: ${error.message}`);
+      }
+    };
+    if (!pdfs.length || (!suggested && this.prefs().noPdf)) return create(null);
+    new SetUpLesson(this.app, {
+      title: chapter.title,
+      pdfs,
+      suggested,
+      pageOf: (path) => this.plugin.pageIn(path),
+      onDone: (pdf, page) => {
+        if (!pdf && !suggested) this.setPref("noPdf", true); // do not ask again for this course
+        create(pdf, page);
+      },
+    }).open();
+  }
+
+  async createNote(chapter, pdf, page) {
+    const { vault, metadataCache } = this.app;
+    const path = lessonPath(chapter.target, this.sourcePath);
+    const folder = path.slice(0, path.lastIndexOf("/"));
+    if (path.includes("/") && !vault.getAbstractFileByPath(folder)) await vault.createFolder(folder);
+    const note = await vault.create(path, lessonNote(pdf && metadataCache.fileToLinktext(pdf, path), page));
+    // Obsidian reads the new properties a moment later.
+    for (let tries = 0; pdf && tries < 40 && !metadataCache.getFileCache(note)?.frontmatter; tries++) await sleep(50);
+    const { ordered } = await this.read();
+    const created = ordered.find((c) => c.target === chapter.target);
+    if (created?.file) await this.openChapter(created);
+  }
+
+  // Obsidian can drop the page, or go back to the first one, while a PDF is still loading. A pane
+  // that was scrolled also keeps its offset, and lands halfway down the new page. Ask again until
+  // the top of the page has held for a moment.
   async settleOn(leaf, page) {
     for (let tries = 0, held = 0; tries < 100 && held < 5; tries++) {
       await sleep(50);
       const viewer = leaf.view?.viewer?.child?.pdfViewer?.pdfViewer;
-      if (!viewer?.pdfDocument || !viewer.getPageView(page - 1)?.div) continue;
-      if (viewer.currentPageNumber === page) held++;
+      const div = viewer?.pdfDocument && viewer.getPageView(page - 1)?.div;
+      if (!div) continue;
+      if (landed(div.getBoundingClientRect().top - viewer.container.getBoundingClientRect().top, viewer.container)) held++;
       else {
         held = 0;
-        leaf.setEphemeralState({ subpath: `#page=${page}` });
+        viewer.scrollPageIntoView({ pageNumber: page });
       }
     }
   }
@@ -571,13 +708,15 @@ class Roadmap extends MarkdownRenderChild {
     this.plugin.startReading({ pdf: file.path, target: chapter.target, first: chapter.pdfPage, last: chapter.lastPage });
   }
 
-  link(text, target) {
-    const link = this.make("a", "internal-link", text);
+  link(chapter) {
+    const { title, target, file } = chapter;
+    const link = this.make("a", "internal-link", title);
     link.href = target;
     link.addEventListener("click", (event) => {
       event.preventDefault();
       event.stopPropagation();
-      this.app.workspace.openLinkText(target, this.sourcePath, Keymap.isModEvent(event));
+      if (file) this.app.workspace.openLinkText(target, this.sourcePath, Keymap.isModEvent(event));
+      else this.setUp(chapter);
     });
     return link;
   }
@@ -624,6 +763,11 @@ module.exports = class ProgressRoadmapPlugin extends Plugin {
     return this.app.workspace.getLeavesOfType("pdf").find((leaf) => leaf.getViewState().state?.file === path);
   }
 
+  // Not a public API. If Obsidian changes it, chapters simply open at their first page.
+  pageIn(path) {
+    return this.pdfLeaf(path)?.view?.viewer?.child?.pdfViewer?.pdfViewer?.currentPageNumber;
+  }
+
   startReading(reading) {
     this.app.saveLocalStorage(READING_KEY, reading);
   }
@@ -633,8 +777,7 @@ module.exports = class ProgressRoadmapPlugin extends Plugin {
   trackPage() {
     const reading = this.app.loadLocalStorage(READING_KEY);
     if (!reading) return;
-    // Not a public API. If Obsidian changes it, chapters simply open at their first page.
-    const page = this.pdfLeaf(reading.pdf)?.view?.viewer?.child?.pdfViewer?.pdfViewer?.currentPageNumber;
+    const page = this.pageIn(reading.pdf);
     if (!Number.isInteger(page) || page < reading.first || page > (reading.last ?? Infinity)) return;
     const pages = this.pages();
     if (pages[reading.target] === page) return;
@@ -648,4 +791,4 @@ module.exports = class ProgressRoadmapPlugin extends Plugin {
     if (this.app.loadLocalStorage(READING_KEY)?.target === target) this.app.saveLocalStorage(READING_KEY, null);
   }
 };
-module.exports.internals = { linkTarget, parseLabels, parseLayout, parsePasses, parseSections, setTick, statusOf, streak };
+module.exports.internals = { countUnlinked, landed, lessonNote, lessonPath, linkTarget, parseLabels, parseLayout, parsePasses, parseSections, setTick, statusOf, streak };

@@ -1,0 +1,9 @@
+{
+  "id": "progress-roadmap",
+  "name": "Progress Roadmap",
+  "version": "0.1.0",
+  "minAppVersion": "1.8.7",
+  "description": "Turns a checklist of linked notes into a roadmap with progress bars and a Continue button.",
+  "author": "asutosh29",
+  "isDesktopOnly": false
+}

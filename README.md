@@ -8,6 +8,8 @@ An Obsidian plugin that turns a checklist of linked notes into a roadmap: sectio
 - **Continue where you stopped.** One click opens the next lesson's note, with its PDF beside it on the page you last read.
 - **Know what matters.** Mark lessons as *Deep*, *Read once* or *Skim*, and switch to a view that goes through them by priority.
 
+![Demo: Continue opens the next lesson with its PDF, marking it Read and then Done fills the progress, and By priority changes the order](docs/demo.gif)
+
 ## Install
 
 You need Obsidian 1.8.7 or newer.

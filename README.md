@@ -10,8 +10,6 @@ An Obsidian plugin that turns a checklist of linked notes into a roadmap: sectio
 
 ![Demo: Continue opens the next lesson with its PDF, marking it Read and then Done fills the progress, and By priority changes the order](docs/demo.gif)
 
-[Watch the 21-second video](docs/video.mp4), with sound.
-
 ## Install
 
 You need Obsidian 1.8.7 or newer.

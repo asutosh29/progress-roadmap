@@ -39,4 +39,4 @@ Works for a book, course, playlist or syllabus: anything with parts. Follow [ski
   - All progress lives in the person's notes. Only the open view and the last page are stored on the device.
   - Changing a status edits one checkbox and the `status` and `read` properties, nothing else.
 - Following the PDF page uses a part of Obsidian that is not a public API; the code says where. If it breaks, lessons should still open at their first page.
-- For a release, raise `version` in both `manifest.json` and `package.json`.
+- For a release, raise `version` in both `manifest.json` and `package.json`, push, then push an annotated tag with the same number (`git tag -a 0.3.0`). Its message becomes the release notes. `.github/workflows/release.yml` runs the tests, signs the files and publishes them.

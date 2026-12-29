@@ -1,0 +1,38 @@
+# Publishes a release when a version tag is pushed. The release notes are the tag's message.
+# GitHub signs the files, so anyone can check that they came from this repository:
+#   gh attestation verify main.js --repo <owner>/<this repository>
+name: Release
+
+on:
+  push:
+    tags: ["[0-9]+.[0-9]+.[0-9]+"]
+
+permissions:
+  contents: write
+  id-token: write
+  attestations: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check that the tag matches the version
+        run: |
+          for file in manifest.json package.json; do
+            test "$(jq -r .version "$file")" = "$TAG" || { echo "$file does not say $TAG"; exit 1; }
+          done
+      - run: node --test
+      - uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: |
+            main.js
+            manifest.json
+            styles.css
+      - name: Publish
+        run: |
+          git fetch --force origin "refs/tags/$TAG:refs/tags/$TAG"
+          gh release create "$TAG" main.js manifest.json styles.css --title "$TAG" --notes-from-tag --verify-tag

@@ -20,8 +20,8 @@ You need Obsidian 1.8.7 or newer.
 
 **By hand:**
 
-1. Copy `main.js`, `manifest.json` and `styles.css` into `<your vault>/.obsidian/plugins/progress-roadmap/`. Create the folder if needed. `.obsidian` is hidden, so your file manager may need to show hidden files.
-2. In Obsidian, open **Settings → Community plugins**. If it asks, turn community plugins on.
+1. Download `main.js`, `manifest.json` and `styles.css` from the [latest release](https://github.com/asutosh29/progress-roadmap/releases/latest), and put them in `<your vault>/.obsidian/plugins/progress-roadmap/`. Create the folder if needed. `.obsidian` is hidden, so your file manager may need to show hidden files.
+2. In Obsidian, open **Settings → Community plugins**. If you see **Exit Restricted mode**, press it.
 3. Press the refresh button next to **Installed plugins**, then switch on **Progress Roadmap**.
 
 To try it safely, copy the `example` folder into your vault and open `Home cooking`.
@@ -105,7 +105,7 @@ pdf_page: 46
 ---
 ```
 
-`pdf_page` counts pages in the PDF, not the numbers printed on them. If Obsidian's page box shows `1 (3 of 400)`, it is the 3. A lesson ends where the next one in the same PDF starts, or at `pdf_page_end` if you set one. You can leave out `pdf` if the block has it, but Highlight to Note only finds it in the note.
+`pdf_page` counts pages in the PDF, not the numbers printed on them. If Obsidian's page box shows `1 (3 of 400)`, it is the 3. A lesson ends where the next one in the same PDF starts, or at `pdf_page_end` if you set one. You can leave out `pdf` if the block has it.
 
 The page you stopped on is remembered on that computer only, until you mark the lesson as Read.
 

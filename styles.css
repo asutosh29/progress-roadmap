@@ -99,8 +99,9 @@
 .rm button.rm-status:active, .rm button.rm-continue:active, .rm button.rm-pdf:active { transform: scale(0.97); }
 .rm button.rm-node:active { transform: translateX(-50%) scale(0.985); }
 
+/* .rm is repeated so that this outranks the button rules above. */
 @media (prefers-reduced-motion: reduce) {
-  .rm-bar > span, .rm-gauge path, .rm button { transition: none !important; }
+  .rm .rm-bar > span, .rm .rm-gauge path, .rm.rm.rm button { transition: none; }
   .rm button.rm-status:active, .rm button.rm-continue:active, .rm button.rm-pdf:active { transform: none; }
   .rm button.rm-node:active { transform: translateX(-50%); }
 }
